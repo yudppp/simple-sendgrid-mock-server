@@ -1,10 +1,8 @@
 const express = require("express");
-const bodyParser = require("body-parser");
-const cookieParser = require("cookie-parser");
 const session = require("express-session");
 
 const apiKey = process.env.SENDGRID_API_KEY || "secret";
-const fetchLimit = parseInt(process.env.SENDGRID_FETCH_LIMIT) || 10
+const fetchLimit = parseInt(process.env.SENDGRID_FETCH_LIMIT) || 10;
 
 const app = express();
 app.set("view engine", "pug");
@@ -13,15 +11,15 @@ const store = [];
 
 const maxRequestBodySize = process.env.MAX_BODY_SIZE || "10mb";
 app.use(
-  bodyParser.urlencoded({
+  express.urlencoded({
     extended: false,
-    limit: maxRequestBodySize
-  })
+    limit: maxRequestBodySize,
+  }),
 );
 app.use(
-  bodyParser.json({
-    limit: maxRequestBodySize
-  })
+  express.json({
+    limit: maxRequestBodySize,
+  }),
 );
 
 app.use(
@@ -32,9 +30,9 @@ app.use(
     cookie: {
       httpOnly: true,
       secure: false,
-      maxage: 1000 * 60 * 30
-    }
-  })
+      maxage: 1000 * 60 * 30,
+    },
+  }),
 );
 
 app.get("/", function (req, res) {
@@ -43,7 +41,7 @@ app.get("/", function (req, res) {
     return;
   }
   res.render("index", {
-    data: store
+    data: store,
   });
 });
 
@@ -57,42 +55,52 @@ app.get("/json", function (req, res) {
 });
 
 app.post("/", function (req, res) {
-  if (req.body.apikey != apiKey) {
+  if (req.body?.apikey != apiKey) {
     res.render("login", {
-      error: "Failed login"
+      error: "Failed login",
     });
     return;
   }
-  req.session.user = { };
+  req.session.user = {};
   res.redirect(302, "/");
 });
 
 app.post("/v3/mail/send", function (req, res) {
   // TODO: check auth
+  if (
+    !Array.isArray(req.body?.personalizations) ||
+    !Array.isArray(req.body?.content)
+  ) {
+    res.status(400).send("personalizations and content are required");
+    return;
+  }
   const { content, ...message } = req.body;
   message.sent_at = Date.now();
   const personalize = (message, substitutions) => {
     return Object.keys(substitutions).reduce((value, key) => {
       return value.split(key).join(substitutions[key]);
-    }, message)
-  }
+    }, message);
+  };
   const messages = message.personalizations.map(
-    ({ substitutions = { }, ...personalization }) => {
+    ({ substitutions = {}, ...personalization }) => {
       return {
         ...message,
-        subject: personalize(personalization.subject || message.subject, substitutions),
-        content: content.map(c => {
+        subject: personalize(
+          personalization.subject || message.subject,
+          substitutions,
+        ),
+        content: content.map((c) => {
           if (!c.value) return c;
           return {
             ...c,
             // resolve substitutions
-            value: personalize(c.value, substitutions)
+            value: personalize(c.value, substitutions),
           };
         }),
         personalizations: [personalization],
-        attachments: message?.attachments ??[]
+        attachments: message?.attachments ?? [],
       };
-    }
+    },
   );
   store.unshift(...messages);
   store.splice(fetchLimit);
@@ -100,6 +108,7 @@ app.post("/v3/mail/send", function (req, res) {
 });
 
 const port = process.env.PORT || 3030;
-app.listen(port, function () {
+app.listen(port, function (err) {
+  if (err) throw err;
   console.log(`start app (port: ${port})`);
 });
