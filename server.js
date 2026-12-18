@@ -1,6 +1,4 @@
 const express = require("express");
-const bodyParser = require("body-parser");
-const cookieParser = require("cookie-parser");
 const session = require("express-session");
 
 const apiKey = process.env.SENDGRID_API_KEY || "secret";
@@ -13,13 +11,13 @@ const store = [];
 
 const maxRequestBodySize = process.env.MAX_BODY_SIZE || "10mb";
 app.use(
-  bodyParser.urlencoded({
+  express.urlencoded({
     extended: false,
     limit: maxRequestBodySize
   })
 );
 app.use(
-  bodyParser.json({
+  express.json({
     limit: maxRequestBodySize
   })
 );
