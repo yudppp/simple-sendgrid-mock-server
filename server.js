@@ -55,7 +55,7 @@ app.get("/json", function (req, res) {
 });
 
 app.post("/", function (req, res) {
-  if (req.body.apikey != apiKey) {
+  if (req.body?.apikey != apiKey) {
     res.render("login", {
       error: "Failed login",
     });
@@ -67,6 +67,13 @@ app.post("/", function (req, res) {
 
 app.post("/v3/mail/send", function (req, res) {
   // TODO: check auth
+  if (
+    !Array.isArray(req.body?.personalizations) ||
+    !Array.isArray(req.body?.content)
+  ) {
+    res.status(400).send("personalizations and content are required");
+    return;
+  }
   const { content, ...message } = req.body;
   message.sent_at = Date.now();
   const personalize = (message, substitutions) => {
@@ -101,6 +108,7 @@ app.post("/v3/mail/send", function (req, res) {
 });
 
 const port = process.env.PORT || 3030;
-app.listen(port, function () {
+app.listen(port, function (err) {
+  if (err) throw err;
   console.log(`start app (port: ${port})`);
 });
